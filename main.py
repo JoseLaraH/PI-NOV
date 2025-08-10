@@ -5,6 +5,9 @@ import ast
 from starlette.responses import RedirectResponse
 import uvicorn
 import os
+app = FastAPI()
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
 
 # Cargar los archivos CSV desde la carpeta final_data
 movies_df = pd.read_csv('final_data/optimized_movies.csv', low_memory=False)
@@ -50,6 +53,36 @@ dias_semana = {
 
 # Crear un índice de títulos para un acceso rápido
 indices = pd.Series(movies_df.index, index=movies_df['title']).drop_duplicates()
+
+
+
+
+
+
+@app.get("/docs", include_in_schema=False)
+async def custom_swagger_ui_html():
+    html = get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title="Documentación API",
+    ).body.decode()
+
+    gtag_code = """
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-7DMZ06Q2XK"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-7DMZ06Q2XK');
+    </script>
+    """
+
+    html = html.replace("</head>", gtag_code + "</head>")
+    return HTMLResponse(html)
+
+
+
+
+
 
 @app.get('/cantidad_filmaciones_mes/{mes}')
 def cantidad_filmaciones_mes(mes: str):
