@@ -1,3 +1,6 @@
-# Ignorar la carpeta data
-data/
+DATA/
+__pycache__/
+.codex/
+.venv/
 .vscode/
+*.pyc

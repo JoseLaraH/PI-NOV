@@ -1,127 +1,53 @@
-# Proyecto de API para Procesamiento de Datos de Películas y Sistema de Recomendación
+# API de peliculas y recomendacion
 
-Este proyecto consiste en una API desarrollada en **FastAPI** para disponibilizar datos de películas. La API permite consultar datos procesados y limpiados a partir de archivos CSV (`optimized_movies.csv` y `optimized_credits.csv`). 
+Este proyecto expone una API en FastAPI para consultar informacion de peliculas y devolver recomendaciones precomputadas. La app carga los CSV optimizados desde `final_data/` al iniciar, y los notebooks del repo documentan el flujo de transformacion, EDA y modelado.
 
-Los datos utilizados para la API están en formato CSV y han sido optimizados para reducir el uso de memoria y mejorar el rendimiento:
+## Stack
 
-- **`optimized_movies.csv`**: Contiene información relevante sobre las películas, incluyendo:
-  - `id`: Identificador único de cada película.
-  - `title`: Título de la película.
-  - `release_date`, `release_year`: Fecha y año de lanzamiento.
-  - `popularity`, `vote_average`, `vote_count`: Popularidad y puntuaciones.
-  - `genres_names`, `overview`: Géneros y descripción de la película, utilizados en la recomendación.
-  - `return`, `revenue`, `budget`, `runtime`: Información financiera y duración, necesarias para el análisis exploratorio de datos (EDA) y algunas funciones de la API.
+- Python 3.10
+- FastAPI
+- Uvicorn
+- pandas
+- numpy
 
-- **`optimized_credits.csv`**: Contiene información sobre el elenco y equipo de cada película, incluyendo:
-  - `id`: Identificador único de cada película, para relacionar con `optimized_movies.csv`.
-  - `cast_names`, `cast_characters`: Nombres y personajes de los actores.
-  - `crew_names`, `crew_jobs`: Nombres y roles de los miembros del equipo, como directores.
+## Archivos principales
 
-## Funcionalidades de la API
+- `main.py`: entrypoint de la API y definicion de endpoints.
+- `compressed_credits.py`: script auxiliar para generar una muestra reducida de `DATA/credits.csv`.
+- `Transformaciones.ipynb`: limpieza y preparacion de datos.
+- `EDA.ipynb`: analisis exploratorio.
+- `ML.ipynb`: notebook del sistema de recomendacion.
 
-La API cuenta con varios endpoints que permiten realizar consultas sobre el conjunto de datos de películas. Los principales endpoints son:
+## Endpoints disponibles
 
-### 1. `GET /cantidad_filmaciones_mes/{mes}`
-Devuelve la cantidad de películas estrenadas en un mes específico (en español).
+- `GET /cantidad_filmaciones_mes/{mes}`
+- `GET /cantidad_filmaciones_dia/{dia}`
+- `GET /score_titulo/{titulo}`
+- `GET /votos_titulo/{titulo}`
+- `GET /get_actor/{nombre_actor}`
+- `GET /get_director/{nombre_director}`
+- `GET /recomendacion/{titulo}`
+- `GET /docs`
 
-**Ejemplo de respuesta:**
-```json
-{
-  "mensaje": "X cantidad de películas fueron estrenadas en el mes de X"
-}
+La ruta raiz `GET /` redirige a `GET /docs`.
+
+## Como correr la API localmente
+
+```powershell
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn main:app --reload
 ```
 
-### 2. `GET /cantidad_filmaciones_dia/{dia}`
-Devuelve la cantidad de películas estrenadas en un día específico de la semana (en español).
+Luego abre `http://127.0.0.1:8000/docs`.
 
-**Ejemplo de respuesta:**
-```json
-{
-  "mensaje": "X cantidad de películas fueron estrenadas en los días X"
-}
-```
+## Configuracion
 
-### 3. `GET /score_titulo/{titulo}`
-Devuelve el título, año de estreno y score de popularidad de una película específica.
+Puedes definir `GA_MEASUREMENT_ID` como variable de entorno para inyectar Google Analytics en la documentacion Swagger. Si no se define, `/docs` funciona normal pero sin el script de analytics.
 
-**Ejemplo de respuesta:**
-```json
+## Notas
 
-{
-  "mensaje": "La película X fue estrenada en el año X con un score/popularidad de X"
-}
-```
-
-### 4. `GET /votos_titulo/{titulo}`
-Devuelve el título, cantidad de votos y promedio de votaciones de una película. Requiere que la película tenga al menos 2000 votos para mostrar la información.
-
-**Ejemplo de respuesta:**
-```json
-{
-  "mensaje": "La película X cuenta con un total de X valoraciones, con un promedio de X"
-}
-```
-
-### 5. `GET /get_actor/{nombre_actor}`
-Devuelve la cantidad de películas en las que ha participado un actor, el retorno total y el promedio de retorno por filmación.
-
-**Ejemplo de respuesta:**
-```json
-{
-  "mensaje": "El actor X ha participado de X cantidad de filmaciones, con un retorno total de X y un promedio de X por filmación"
-}
-```
-
-### 6. GET /get_director/{nombre_director}
-Devuelve la cantidad de películas dirigidas por un director, el retorno total y promedio de todas sus películas, y detalles específicos de cada una.
-
-**Ejemplo de respuesta:**
-```json
-{
-  "mensaje": "El director X ha participado en X filmaciones.",
-  "retorno_total": X,
-  "retorno_promedio": X,
-  "detalles_peliculas": [
-    {
-      "titulo": "Título de la película",
-      "fecha_lanzamiento": "Fecha",
-      "retorno": X,
-      "presupuesto": X,
-      "ingresos": X
-    },
-    {
-      "titulo": "Otro título de la película",
-      "fecha_lanzamiento": "Otra fecha",
-      "retorno": X,
-      "presupuesto": X,
-      "ingresos": X
-    }
-  ]
-}
-```
-
-### 7. GET /get_director/{nombre_director}
-
-La función recomendacion es un sistema de recomendación optimizado que recomienda películas similares basadas en una lista de palabras clave. Esta función:
-
-Filtra las palabras clave más comunes en títulos de películas: "Night", "Day", "Love", "Man", "Girl", "Last", "Movie", "Time", "World".
-Precalcula la similitud entre películas utilizando TF-IDF solo con las palabras clave seleccionadas, mejorando el rendimiento.
-Almacena las recomendaciones precalculadas en el archivo recommendations.json en la carpeta final_data, permitiendo que la API acceda rápidamente a las recomendaciones sin realizar cálculos intensivos en cada solicitud.
-
-**Ejemplo de respuesta:**
-```json
-{
-  "recomendaciones": ["Película A", "Película B", "Película C", "Película D", "Película E"]
-}
-```
-
-## Estructura del Proyecto
-El proyecto incluye los siguientes archivos y carpetas principales:
-
-**main.py**: Archivo principal de la API, que contiene la configuración de los endpoints.
-
-**final_data/optimized_movies.csv**: Archivo CSV con datos de películas procesados y limpios.
-
-**final_data/optimized_credits.csv**: Archivo CSV con datos de créditos de películas, desanidados y preparados para su uso en la API.
-
-**.gitignore**: Archivo para ignorar archivos innecesarios en el repositorio.
+- `main.py` usa `final_data/optimized_movies.csv`, `final_data/optimized_credits.csv` y `final_data/recommendations.csv`.
+- Los endpoints se mantuvieron con los mismos nombres para no romper consumo existente.
