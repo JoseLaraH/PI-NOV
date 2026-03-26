@@ -9,12 +9,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from content_recommender import ContentRecommender
+
 
 BASE_DIR = Path(__file__).resolve().parent
 FINAL_DATA_DIR = BASE_DIR / "final_data"
 MOVIES_PATH = FINAL_DATA_DIR / "optimized_movies.csv"
 CREDITS_PATH = FINAL_DATA_DIR / "optimized_credits.csv"
-RECOMMENDATIONS_PATH = FINAL_DATA_DIR / "recommendations.csv"
 
 DEFAULT_PORT = 10000
 MIN_VOTES = 2000
@@ -77,7 +78,7 @@ def load_movies_df() -> pd.DataFrame:
     movies = pd.read_csv(MOVIES_PATH, low_memory=False)
     movies["release_date"] = pd.to_datetime(movies["release_date"], errors="coerce")
     movies["id"] = movies["id"].astype(str)
-    movies["title_normalized"] = movies["title"].fillna("").astype(str).str.strip().str.lower()
+    movies["title_normalized"] = movies["title"].fillna("").astype(str).apply(normalize_text)
 
     for column in ("return", "budget", "revenue"):
         movies[column] = pd.to_numeric(movies[column], errors="coerce").fillna(0)
@@ -95,26 +96,9 @@ def load_credits_df() -> pd.DataFrame:
     return credits
 
 
-def load_recommendations_df() -> pd.DataFrame:
-    try:
-        recommendations = pd.read_csv(RECOMMENDATIONS_PATH, encoding="utf-8")
-    except Exception as exc:
-        raise RuntimeError(f"Error al cargar recommendations.csv: {exc}") from exc
-
-    recommendations["title_normalized"] = (
-        recommendations["title"].fillna("").astype(str).str.strip().str.lower()
-    )
-    return recommendations
-
-
 def find_movie_by_title(title: str) -> pd.DataFrame:
     normalized_title = normalize_text(title)
     return movies_df[movies_df["title_normalized"] == normalized_title]
-
-
-def find_recommendation_row(title: str) -> pd.DataFrame:
-    normalized_title = normalize_text(title)
-    return recommendations_df[recommendations_df["title_normalized"] == normalized_title]
 
 
 def serialize_date(value) -> str | None:
@@ -140,12 +124,7 @@ def build_gtag_snippet() -> str:
 
 movies_df = load_movies_df()
 credits_df = load_credits_df()
-recommendations_df = load_recommendations_df()
-recommendation_columns = [
-    column
-    for column in recommendations_df.columns
-    if column not in {"title", "title_normalized"}
-]
+recommender = ContentRecommender.from_frames(movies_df, credits_df)
 
 app = FastAPI(title="API de Peliculas")
 
@@ -323,15 +302,13 @@ def get_director(nombre_director: str):
 @app.get("/recomendacion/{titulo}")
 def recomendacion(titulo: str):
     try:
-        fila = find_recommendation_row(titulo)
-        if fila.empty:
-            raise HTTPException(
-                status_code=404,
-                detail="Pelicula no encontrada. Verifica el titulo ingresado.",
-            )
-
-        recomendaciones = fila.iloc[0][recommendation_columns].dropna().tolist()[:5]
+        recomendaciones = recommender.recommend(titulo, limit=5)
         return {"recomendaciones": recomendaciones}
+    except KeyError:
+        raise HTTPException(
+            status_code=404,
+            detail="Pelicula no encontrada. Verifica el titulo ingresado.",
+        )
     except HTTPException:
         raise
     except Exception as exc:

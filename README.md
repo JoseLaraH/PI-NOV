@@ -1,6 +1,6 @@
 # API de peliculas y recomendacion
 
-Este proyecto expone una API en FastAPI para consultar informacion de peliculas y devolver recomendaciones precomputadas. La app carga los CSV optimizados desde `final_data/` al iniciar, y los notebooks del repo documentan el flujo de transformacion, EDA y modelado.
+Este proyecto expone una API en FastAPI para consultar informacion de peliculas y devolver recomendaciones generadas por un modelo de contenido. La app carga los CSV optimizados desde `final_data/` al iniciar, y el motor de recomendacion se construye con `TF-IDF` sobre metadatos de peliculas y creditos.
 
 ## Stack
 
@@ -9,6 +9,7 @@ Este proyecto expone una API en FastAPI para consultar informacion de peliculas 
 - Uvicorn
 - pandas
 - numpy
+- scikit-learn
 
 ## Archivos principales
 
@@ -35,10 +36,8 @@ La ruta raiz `GET /` redirige a `GET /docs`.
 
 ```powershell
 python -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn main:app --reload
+& ".venv\Scripts\python.exe" -m pip install -r requirements.txt
+& ".venv\Scripts\python.exe" -m uvicorn main:app --reload
 ```
 
 Luego abre `http://127.0.0.1:8000/docs`.
@@ -49,5 +48,6 @@ Puedes definir `GA_MEASUREMENT_ID` como variable de entorno para inyectar Google
 
 ## Notas
 
-- `main.py` usa `final_data/optimized_movies.csv`, `final_data/optimized_credits.csv` y `final_data/recommendations.csv`.
+- `main.py` usa `final_data/optimized_movies.csv` y `final_data/optimized_credits.csv`.
+- El sistema de recomendacion ya no depende de un CSV fijo; se arma al iniciar la API con contenido de pelicula y creditos.
 - Los endpoints se mantuvieron con los mismos nombres para no romper consumo existente.
